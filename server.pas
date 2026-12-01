@@ -1,6 +1,6 @@
 ﻿// BotWar v2 - сервер
 //==================================USES==================================
-uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, GraphWPF;
+uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, GraphWPF, Controls;
 //==================================CONSTS================================
 const
   GameCount = 4;
@@ -20,6 +20,13 @@ type
     Name: string;
     Wins,Draws,Looses,Points: integer;
   end;
+  TGame = class
+    Field: array[,] of integer;
+    Player1, Player2: integer;
+    Winner, Game: integer;
+    GameTime: string;
+    Duration: real;
+  end;
 //==================================VARS==================================
 var
   N : integer = 10;
@@ -36,6 +43,10 @@ var
   LastGameTime: string;
   LastGameDuration: real;
   LastWinFig: string;
+  History: array of TGame;
+  HistoryCount: integer;
+  HistoryIndex: integer;
+  TournamentFinished: boolean;
 //===============================FUNCTIONS================================
 procedure DrawGrid();
 begin
@@ -133,7 +144,7 @@ begin
 
 
   Font.Size := 24;
-  DrawText(Window.Width*0.45, Window.Height*0.6, Window.Width*0.55, Window.Height*0.06, 'Последняя игра');
+  DrawText(Window.Width*0.45, Window.Height*0.6, Window.Width*0.55, Window.Height*0.06, 'Игра ' + (HistoryIndex+1).ToString + ' / ' + HistoryCount.ToString);
 
   Font.Size := 18;
   DrawText(window.Width*0.45, Window.Height*0.66, Window.Width*0.55, Window.Height*0.05, Players[ActivePlayers[1]].Name + ' VS ' + Players[ActivePlayers[2]].Name);
@@ -142,6 +153,7 @@ begin
   DrawText(Window.Width*0.45, Window.Height*0.81, Window.Width*0.55, Window.Height*0.05, 'Время: ' + LastGameTime);
   DrawText(Window.Width*0.45, Window.Height*0.86, Window.Width*0.55, Window.Height*0.05, 'Длительность вычислений: ' + round(lastgameDuration).Tostring + 'мс');
 end;
+
 procedure DrawAll();
 begin
   Window.Maximize();
@@ -153,12 +165,58 @@ begin
   drawStats();
 end;
 
+procedure ShowGame(i: integer);
+begin
+  if (i < 0) or (i >= HistoryCount) then
+    exit;
+
+  var g := History[i];
+  HistoryIndex := i;
+  
+  board := g.Field;
+  ActivePlayers[1] := g.Player1;
+  ActivePlayers[2] := g.Player2;
+  LastWinner := g.Winner;
+  LastGame := g.Game;
+  LastGameTime := g.GameTime;
+  LastGameDuration := g.Duration;
+  LastWinFig := '';
+  
+  DrawAll();
+  DrawField();
+  DrawGameInfo();
+end;
+
 procedure KeyDown(k : key);
 begin
   if (k = key.Enter) and (BotCount >= 2) then
     TournamentStarted:=true;
-  print('dddd');
+  if TournamentFinished then
+  begin
+    if k = Key.Left then
+      ShowGame(HistoryIndex-1);
+  
+    if k = Key.Right then
+      ShowGame(HistoryIndex+1);
+  end;
 end;
+
+procedure SaveGame();
+begin
+  var g :=  new TGame;
+
+  g.Field := board;
+  g.Player1 := ActivePlayers[1];
+  g.Player2 := ActivePlayers[2];
+  g.Winner := LastWinner;
+  g.Game := LastGame;
+  g.GameTime := LastGameTime;
+  g.Duration := LastGameDuration;
+
+  History[HistoryCount] := g;
+  HistoryCount += 1;
+end;
+
 procedure StartServer();
 begin
   listener := new TcpListener(IPAddress.Any, 6767);
@@ -348,7 +406,17 @@ end;
 //==================================MAIN==================================
 begin
   OnKeyDown := KeyDown;
+  window.Maximize();
+  var btnStart := Controls.Button(Window.Width*0.4,Window.Height*0.75,'Запустить',Window.Width*0.2,24);
+  btnStart.Height := 50;
+  btnStart.Click := () ->
+  begin
+    if BotCount >= 2 then
+      TournamentStarted := true;
+    btnstart.b.Visibility := System.Windows.visibility.Collapsed;
+  end;
   StartServer();
+  SetLength(History, BotCount*(BotCount-1) div 2*GameCount);
   for var i := 1 to BotCount - 1 do
     for var j := i + 1 to BotCount do
     begin
@@ -397,14 +465,16 @@ begin
         Writeln(Players[i].Name, ' vs ', Players[j].Name);
         Writeln('Победы: ', Wins1, ' : ', Wins2);
         Writeln('Ничьих: ', Draws);
+        SaveGame();
       end;
       
     end;
   //===============================================
-  DrawAll();
-  DrawField();
-  DrawGameInfo();
-  for var i := 1 to BotCount do SendState(i, 'tournament_over');
+    for var i := 1 to BotCount do
+      SendState(i, 'tournament_over');
+    
+    ShowGame(HistoryCount-1);
+    TournamentFinished := true;
   //===============================================
 
 end.

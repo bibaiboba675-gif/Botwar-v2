@@ -4,7 +4,6 @@ uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, Grap
 //==================================CONSTS================================
 const
   GameCount = 4;
-  TurnTimeoutMs = 2000;
   col1w = 0.1;
   col2w = 0.6;
   col3w = 0.7;
@@ -412,8 +411,11 @@ begin
   btnStart.Click := () ->
   begin
     if BotCount >= 2 then
+    begin
       TournamentStarted := true;
-    btnstart.b.Visibility := System.Windows.visibility.Collapsed;
+      btnstart.b.Visibility := System.Windows.visibility.Collapsed;
+    end;
+
   end;
   StartServer();
   SetLength(History, BotCount*(BotCount-1) div 2*GameCount);
@@ -476,5 +478,4 @@ begin
     ShowGame(HistoryCount-1);
     TournamentFinished := true;
   //===============================================
-
 end.
